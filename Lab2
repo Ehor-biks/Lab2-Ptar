@@ -1,0 +1,650 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace FloydWarshallLab2
+{
+    internal class Program
+    {
+        // Умовна нескінченність (захист від переповнення при додаванні)
+        private const int INF = 1_000_000_000;
+
+        static void Main(string[] args)
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            Console.InputEncoding = Encoding.UTF8;
+
+            while (true)
+            {
+                Console.Clear();
+                PrintMainMenu();
+
+                int choice = ReadIntInRange("Оберіть пункт меню: ", 0, 5);
+
+                switch (choice)
+                {
+                    case 1:
+                        RunTask1Variant12();
+                        Pause();
+                        break;
+
+                    case 2:
+                        RunTask2Menu("Тест 5 (Додаток 2)", GetTestMatrix(5));
+                        break;
+
+                    case 3:
+                        RunTask2Menu("Тест 6 (Додаток 2)", GetTestMatrix(6));
+                        break;
+
+                    case 4:
+                        Console.WriteLine();
+                        int testNum = ReadIntInRange("Введіть номер тесту з Додатку 2 (1-10): ", 1, 10);
+                        RunTask2Menu($"Тест {testNum} (Додаток 2)", GetTestMatrix(testNum));
+                        break;
+
+                    case 5:
+                        int[,] customMatrix = ReadCustomMatrix();
+                        RunTask2Menu("Користувацька матриця відстаней", customMatrix);
+                        break;
+
+                    case 0:
+                        Console.WriteLine("\nРоботу програми завершено.");
+                        return;
+                }
+            }
+        }
+
+        private static void PrintMainMenu()
+        {
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine("========================================================================");
+            Console.WriteLine("  ЛАБОРАТОРНА РОБОТА №2: АЛГОРИТМ ФЛОЙДА-УОРШЕЛЛА (C#)");
+            Console.WriteLine("========================================================================");
+            Console.ResetColor();
+            Console.WriteLine("1. Завдання 1: Інформація про граф (Варіант 12, Додаток 1)");
+            Console.WriteLine("2. Завдання 2: Тест 5  (Додаток 2)");
+            Console.WriteLine("3. Завдання 2: Тест 6  (Додаток 2)");
+            Console.WriteLine("4. Завдання 2: Обрати будь-який інший Тест (1-10) з Додатку 2");
+            Console.WriteLine("5. Завдання 2: Ввести власну матрицю вручну");
+            Console.WriteLine("0. Вихід");
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine("========================================================================");
+            Console.ResetColor();
+        }
+
+        // =========================================================================
+        // ЗАВДАННЯ 1: Побудова та аналіз графа за матрицею суміжності (Варіант 12)
+        // =========================================================================
+        private static void RunTask1Variant12()
+        {
+            Console.Clear();
+            PrintHeader("ЗАВДАННЯ 1: ПОБУДОВА ГРАФА ЗА МАТРИЦЕЮ СУМІЖНОСТІ (ВАРІАНТ 12)");
+
+            int[,] adj = new int[5, 5]
+            {
+                { 0, 0, 0, 1, 0 },
+                { 0, 0, 1, 0, 1 },
+                { 0, 1, 0, 1, 0 },
+                { 1, 0, 1, 0, 0 },
+                { 0, 1, 0, 0, 0 }
+            };
+
+            int n = adj.GetLength(0);
+
+            Console.WriteLine("Матриця суміжності A (5x5):");
+            PrintAdjacencyMatrix(adj);
+
+            // Перевірка симетричності (орієнтований чи неорієнтований)
+            bool isSymmetric = true;
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++)
+                    if (adj[i, j] != adj[j, i])
+                        isSymmetric = false;
+
+            List<string> edges = new List<string>();
+            int[] degrees = new int[n];
+
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    if (adj[i, j] == 1)
+                    {
+                        degrees[i]++;
+                        if (isSymmetric)
+                        {
+                            if (i < j) edges.Add($"({i + 1} — {j + 1})");
+                        }
+                        else
+                        {
+                            edges.Add($"({i + 1} -> {j + 1})");
+                        }
+                    }
+                }
+            }
+
+            Console.WriteLine("\nОсновні характеристики графа:");
+            Console.WriteLine($"• Кількість вершин |V| = {n}");
+            Console.WriteLine($"• Кількість ребер  |E| = {edges.Count}");
+            Console.WriteLine($"• Тип графа: {(isSymmetric ? "неорієнтований, незважений, зв'язний, без петель (простий ланцюг / дерево)" : "орієнтований")}");
+
+            Console.WriteLine("\nСписок ребер:");
+            Console.WriteLine("  " + string.Join(", ", edges));
+
+            Console.WriteLine("\nСтепені вершин:");
+            for (int i = 0; i < n; i++)
+            {
+                Console.WriteLine($"  deg(v{i + 1}) = {degrees[i]}");
+            }
+
+            Console.WriteLine("\nСтруктурна схема графа (Варіант 12):");
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine("  [1] ─── [4] ─── [3] ─── [2] ─── [5]");
+            Console.ResetColor();
+        }
+
+        private static void PrintAdjacencyMatrix(int[,] matrix)
+        {
+            int n = matrix.GetLength(0);
+            Console.Write("     ");
+            for (int j = 0; j < n; j++)
+                Console.Write($"v{j + 1,-3}");
+            Console.WriteLine();
+
+            for (int i = 0; i < n; i++)
+            {
+                Console.Write($"v{i + 1,-3}| ");
+                for (int j = 0; j < n; j++)
+                {
+                    Console.Write($"{matrix[i, j],-4}");
+                }
+                Console.WriteLine();
+            }
+        }
+
+        // =========================================================================
+        // ЗАВДАННЯ 2: Алгоритм Флойда-Уоршелла (меню режимів та виконання)
+        // =========================================================================
+        private static void RunTask2Menu(string title, int[,] initialMatrix)
+        {
+            int n = initialMatrix.GetLength(0);
+            FloydWarshall(initialMatrix, out int[,] dist, out int[,] next, out bool[] inNegativeCycle);
+
+            while (true)
+            {
+                Console.Clear();
+                PrintHeader($"ЗАВДАННЯ 2: АЛГОРИТМ ФЛОЙДА-УОРШЕЛЛА — {title.ToUpper()}");
+
+                Console.WriteLine($"Вхідна матриця відстаней ({n}x{n}):");
+                PrintDistanceMatrix(initialMatrix);
+
+                Console.WriteLine("\nОберіть режим пошуку:");
+                Console.WriteLine("1. Пошук найкоротших шляхів для ВСІХ пар вершин (матриці відстаней та шляхів)");
+                Console.WriteLine("2. Пошук найкоротшого шляху для КОНКРЕТНОЇ пари вершин (u -> v)");
+                Console.WriteLine("3. Виконати обидва режими разом");
+                Console.WriteLine("0. Повернутися до головного меню");
+
+                int mode = ReadIntInRange("\nВаш вибір: ", 0, 3);
+
+                if (mode == 0) return;
+
+                if (mode == 1 || mode == 3)
+                {
+                    ShowAllPairsResult(dist, next, inNegativeCycle);
+                }
+
+                if (mode == 2 || mode == 3)
+                {
+                    ShowSinglePairResult(dist, next, inNegativeCycle);
+                }
+
+                Pause();
+            }
+        }
+
+        private static void FloydWarshall(int[,] graph, out int[,] dist, out int[,] next, out bool[] inNegativeCycle)
+        {
+            int n = graph.GetLength(0);
+            dist = new int[n, n];
+            next = new int[n, n];
+            inNegativeCycle = new bool[n];
+
+            // Ініціалізація матриць відстаней та наступних вершин
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    dist[i, j] = graph[i, j];
+                    if (i != j && graph[i, j] < INF)
+                        next[i, j] = j + 1; // 1-індексація вершин
+                    else
+                        next[i, j] = 0;     // 0 означає відсутність прямого переходу
+                }
+            }
+
+            // Основний цикл динамічного програмування O(V^3)
+            for (int k = 0; k < n; k++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    if (dist[i, k] >= INF) continue;
+
+                    for (int j = 0; j < n; j++)
+                    {
+                        if (dist[k, j] >= INF) continue;
+
+                        if (dist[i, k] + dist[k, j] < dist[i, j])
+                        {
+                            dist[i, j] = dist[i, k] + dist[k, j];
+                            next[i, j] = next[i, k];
+                        }
+                    }
+                }
+            }
+
+            // Перевірка наявності циклів від'ємної ваги (dist[i, i] < 0)
+            for (int i = 0; i < n; i++)
+            {
+                if (dist[i, i] < 0)
+                    inNegativeCycle[i] = true;
+            }
+        }
+
+        private static void ShowAllPairsResult(int[,] dist, int[,] next, bool[] inNegativeCycle)
+        {
+            Console.WriteLine("\n------------------------------------------------------------------------");
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine("РЕЗУЛЬТАТ ДЛЯ ВСІХ ПАР ВЕРШИН:");
+            Console.ResetColor();
+
+            Console.WriteLine("\n1) Матриця мінімальних відстаней (D):");
+            PrintDistanceMatrix(dist);
+
+            Console.WriteLine("\n2) Матриця найкоротших шляхів (Next — наступна вершина маршруту):");
+            PrintPathMatrix(next);
+
+            PrintNegativeCycleWarning(dist, inNegativeCycle);
+        }
+
+        private static void ShowSinglePairResult(int[,] dist, int[,] next, bool[] inNegativeCycle)
+        {
+            int n = dist.GetLength(0);
+            Console.WriteLine("\n------------------------------------------------------------------------");
+            Console.ForegroundColor = ConsoleColor.Green;
+            Console.WriteLine("ПОШУК НАЙКОРОТШОГО ШЛЯХУ ДЛЯ ПАРИ ВЕРШИН:");
+            Console.ResetColor();
+
+            int u = ReadIntInRange($"Введіть початкову вершину u (1-{n}): ", 1, n) - 1;
+            int v = ReadIntInRange($"Введіть кінцеву вершину v (1-{n}): ", 1, n) - 1;
+
+            Console.WriteLine($"\nМаршрут від вершини {u + 1} до вершини {v + 1}:");
+
+            if (u == v)
+            {
+                if (inNegativeCycle[u])
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine($"• Вершина {u + 1} належить до циклу від'ємної ваги (відстань прямує до -∞, D[{u + 1},{u + 1}] = {dist[u, u]}).");
+                    Console.ResetColor();
+                }
+                else
+                {
+                    Console.WriteLine($"• Шлях: {u + 1}");
+                    Console.WriteLine("• Мінімальна відстань: 0");
+                }
+                return;
+            }
+
+            if (dist[u, v] >= INF || next[u, v] == 0)
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+                Console.WriteLine($"• Шлях із вершини {u + 1} у вершину {v + 1} не існує (відстань = ∞).");
+                Console.ResetColor();
+                return;
+            }
+
+            // Перевірка, чи шлях проходить через від'ємний цикл
+            bool affectedByNegCycle = false;
+            for (int k = 0; k < n; k++)
+            {
+                if (inNegativeCycle[k] && dist[u, k] < INF && dist[k, v] < INF)
+                {
+                    affectedByNegCycle = true;
+                    break;
+                }
+            }
+
+            // Відновлення шляху із захистом від зациклення (не більше n кроків)
+            List<int> path = new List<int> { u + 1 };
+            int curr = u;
+            int steps = 0;
+
+            while (curr != v && steps < n)
+            {
+                int nextVertex = next[curr, v];
+                if (nextVertex == 0) break;
+                path.Add(nextVertex);
+                curr = nextVertex - 1;
+                steps++;
+            }
+
+            Console.WriteLine($"• Знайдений шлях: {string.Join(" -> ", path)}");
+            Console.WriteLine($"• Обчислена відстань за матрицею D: {dist[u, v]}");
+
+            if (affectedByNegCycle)
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine("• УВАГА: маршрут проходить через цикл від'ємної ваги! Теоретично вагу шляху можна зменшувати нескінченно (-∞).");
+                Console.ResetColor();
+            }
+        }
+
+        private static void PrintNegativeCycleWarning(int[,] dist, bool[] inNegativeCycle)
+        {
+            List<int> cycleVertices = new List<int>();
+            for (int i = 0; i < inNegativeCycle.Length; i++)
+            {
+                if (inNegativeCycle[i])
+                    cycleVertices.Add(i + 1);
+            }
+
+            if (cycleVertices.Count > 0)
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine($"\n[!] У графі виявлено цикл від'ємної ваги! Задіяні вершини: {string.Join(", ", cycleVertices)}.");
+                Console.WriteLine("    Для шляхів, що проходять через ці вершини, мінімальна відстань прямує до -∞.");
+                Console.ResetColor();
+            }
+        }
+
+        private static void PrintDistanceMatrix(int[,] matrix)
+        {
+            int n = matrix.GetLength(0);
+            Console.Write("      ");
+            for (int j = 0; j < n; j++)
+                Console.Write($"{j + 1,6}");
+            Console.WriteLine();
+            Console.WriteLine("      " + new string('-', n * 6));
+
+            for (int i = 0; i < n; i++)
+            {
+                Console.Write($"{i + 1,4} |");
+                for (int j = 0; j < n; j++)
+                {
+                    string val = matrix[i, j] >= INF ? "∞" : matrix[i, j].ToString();
+                    Console.Write($"{val,6}");
+                }
+                Console.WriteLine();
+            }
+        }
+
+        private static void PrintPathMatrix(int[,] next)
+        {
+            int n = next.GetLength(0);
+            Console.Write("      ");
+            for (int j = 0; j < n; j++)
+                Console.Write($"{j + 1,6}");
+            Console.WriteLine();
+            Console.WriteLine("      " + new string('-', n * 6));
+
+            for (int i = 0; i < n; i++)
+            {
+                Console.Write($"{i + 1,4} |");
+                for (int j = 0; j < n; j++)
+                {
+                    string val = next[i, j] == 0 ? "-" : next[i, j].ToString();
+                    Console.Write($"{val,6}");
+                }
+                Console.WriteLine();
+            }
+        }
+
+        // =========================================================================
+        // ЗАХИСТ ВІД НЕКОРЕКТНОГО ВВОДУ (п. 2.4)
+        // =========================================================================
+        private static int ReadIntInRange(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string? input = Console.ReadLine();
+
+                if (string.IsNullOrWhiteSpace(input))
+                {
+                    PrintError("Помилка: ввід не може бути порожнім.");
+                    continue;
+                }
+
+                if (int.TryParse(input.Trim(), out int value))
+                {
+                    if (value >= min && value <= max)
+                        return value;
+
+                    PrintError($"Помилка: введіть ціле число в діапазоні від {min} до {max}.");
+                }
+                else
+                {
+                    PrintError("Помилка: введено некоректне значення. Очікується ціле число.");
+                }
+            }
+        }
+
+        private static int[,] ReadCustomMatrix()
+        {
+            Console.Clear();
+            PrintHeader("РУЧНЕ ВВЕДЕННЯ МАТРИЦІ ВІДСТАНЕЙ");
+
+            int n = ReadIntInRange("Введіть кількість вершин графа N (від 2 до 15): ", 2, 15);
+            int[,] matrix = new int[n, n];
+
+            Console.WriteLine("\nПравила вводу:");
+            Console.WriteLine($"• Вводьте по {n} елементів у кожному рядку через пробіл.");
+            Console.WriteLine("• Для позначення відсутності ребра (нескінченності) введіть: INF, inf або *");
+            Console.WriteLine("• На головній діагоналі (відстань із вершини в себе) має бути 0.\n");
+
+            for (int i = 0; i < n; i++)
+            {
+                while (true)
+                {
+                    Console.Write($"Рядок {i + 1} (для вершини {i + 1}): ");
+                    string? line = Console.ReadLine();
+
+                    if (string.IsNullOrWhiteSpace(line))
+                    {
+                        PrintError("Помилка: рядок не може бути порожнім.");
+                        continue;
+                    }
+
+                    string[] parts = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length != n)
+                    {
+                        PrintError($"Помилка: очікується рівно {n} значень, а введено {parts.Length}.");
+                        continue;
+                    }
+
+                    bool rowValid = true;
+                    int[] parsedRow = new int[n];
+
+                    for (int j = 0; j < n; j++)
+                    {
+                        string token = parts[j].Trim();
+                        if (token.Equals("INF", StringComparison.OrdinalIgnoreCase) || token == "∞" || token == "*")
+                        {
+                            if (i == j)
+                            {
+                                PrintError($"Помилка: елемент [{i + 1},{j + 1}] на головній діагоналі повинен дорівнювати 0.");
+                                rowValid = false;
+                                break;
+                            }
+                            parsedRow[j] = INF;
+                        }
+                        else if (int.TryParse(token, out int weight))
+                        {
+                            if (weight < -100_000 || weight > 100_000)
+                            {
+                                PrintError("Помилка: вага ребра повинна бути в межах [-100000; 100000].");
+                                rowValid = false;
+                                break;
+                            }
+                            if (i == j && weight != 0)
+                            {
+                                PrintError($"Помилка: елемент [{i + 1},{j + 1}] на головній діагоналі повинен дорівнювати 0.");
+                                rowValid = false;
+                                break;
+                            }
+                            parsedRow[j] = weight;
+                        }
+                        else
+                        {
+                            PrintError($"Помилка: нерозпізнане значення '{token}' у позиції {j + 1}.");
+                            rowValid = false;
+                            break;
+                        }
+                    }
+
+                    if (rowValid)
+                    {
+                        for (int j = 0; j < n; j++)
+                            matrix[i, j] = parsedRow[j];
+                        break;
+                    }
+                }
+            }
+
+            return matrix;
+        }
+
+        // =========================================================================
+        // БАЗА ТЕСТОВИХ МАТРИЦЬ ІЗ ДОДАТКУ 2 (Тести 1–10)
+        // =========================================================================
+        private static int[,] GetTestMatrix(int testNumber)
+        {
+            return testNumber switch
+            {
+                1 => new int[,]
+                {
+                    {   0, INF, INF, INF, INF, INF, INF },
+                    {   1,   0,  -1,   5, INF, INF, INF },
+                    {   2,   4,   0,   3, INF,  -2,   6 },
+                    {   7, INF,   8,   0,  11, INF, INF },
+                    {  12,  10,  -4, INF,   0, INF,   9 },
+                    { INF, INF,  13, INF,  14,   0, INF },
+                    {  -5,  15, INF,  -6, INF, INF,   0 }
+                },
+                2 => new int[,]
+                {
+                    {   0, INF,   1, INF,   3, INF,   4 },
+                    { INF,   0, INF,   5, INF, INF, INF },
+                    {   2, INF,   0, INF, INF,  -2,   6 },
+                    { INF,   7, INF,   0, INF, INF, INF },
+                    { INF,   8,  10,  11,   0, INF,   9 },
+                    {  16,  12, INF, INF, INF,   0, INF },
+                    {  -3, INF,  14,  13,  -1, INF,   0 }
+                },
+                3 => new int[,]
+                {
+                    {   0, INF,   1, INF,   3, INF,   4 },
+                    { INF,   0,  -1,   5, INF, INF, INF },
+                    {   2, INF,   0,  -2, INF, INF,   6 },
+                    {   7,   8,   5,   0, INF, INF, INF },
+                    { INF,  10, INF,  11,   0, INF,   6 },
+                    {  12, INF,  13, INF,  14,   0, INF },
+                    {  15, INF, INF,  -6, INF,  -3,   0 }
+                },
+                4 => new int[,]
+                {
+                    {   0, INF, INF, INF,   3, INF,   4 },
+                    { INF,   0,   2,   1, INF, INF, INF },
+                    { INF,  -2,   0, INF, INF,  -2,   6 },
+                    { INF, INF,   8,   0, INF, INF, INF },
+                    { INF, INF, INF,   7,   0, INF,   9 },
+                    { INF,  11, INF,  12, INF,   0, INF },
+                    {   0, INF,  -4, INF,  -1,  10,   0 }
+                },
+                5 => new int[,]
+                {
+                    {   0,   1,   2,   7, INF,  12, INF },
+                    { INF,   0,  -1,   5, INF, INF, INF },
+                    { INF, INF,   0,   3, INF,   4,   6 },
+                    { INF,   8,  -4,   0, INF, INF, INF },
+                    { INF,  10, INF,  11,   0, INF,   9 },
+                    { INF, INF,  13, INF,  14,   0, INF },
+                    {  -5,  15, INF,  -6, INF,  16,   0 }
+                },
+                6 => new int[,]
+                {
+                    {   0,   2,  -5, INF, INF, INF,   4 },
+                    {   1,   0, INF,   5, INF, INF, INF },
+                    {   3, INF,   0, INF, INF,  -2,   6 },
+                    {   7,   8, INF,   0, INF, INF,  -4 },
+                    { INF,  -1, INF,  11,   0, INF,   9 },
+                    {  10, INF,  12, INF, INF,   0, INF },
+                    {  -3, INF, INF, INF, INF, INF,   0 }
+                },
+                7 => new int[,]
+                {
+                    {   0, INF, INF, INF, INF, INF, INF },
+                    { INF,   0,   5, INF, INF, INF, INF },
+                    {   2, INF,   0, INF, INF,  -2,   6 },
+                    {   7,   8, INF,   0, INF, INF, INF },
+                    { INF,  10, INF, INF,   0, INF,   6 },
+                    {  12, INF,  13, INF, INF,   0, INF },
+                    {  -5,  15, INF,  -6, INF,  -3,   0 }
+                },
+                8 => new int[,]
+                {
+                    {   0, INF,   1, INF,   3, INF,   4 },
+                    { INF,   0, INF, INF, INF, INF, INF },
+                    {   2, INF,   0, INF, INF,  -2,   6 },
+                    {   7,   8, INF,   0, INF, INF, INF },
+                    { INF,  10, INF,  11,   0, INF,   9 },
+                    { INF, INF, INF, INF, INF,   0, INF },
+                    { INF,  14, INF,  -1, INF, INF,   0 }
+                },
+                9 => new int[,]
+                {
+                    {   0, INF,   1,   2,   3, INF,   4 },
+                    { INF,   0,   5, INF, INF, INF, INF },
+                    { INF,   8,   0, INF, INF,  -2,   6 },
+                    {   7,  10, INF,   0,  11, INF,   9 },
+                    { INF,  12,  -4, INF,   0, INF, INF },
+                    { INF, INF,  13, INF, INF,   0, INF },
+                    { INF,  14, INF,  -1, INF, INF,   0 }
+                },
+                10 => new int[,]
+                {
+                    {   0, INF, INF, INF, INF, INF,   4 },
+                    { INF,   0,   5, INF, INF, INF, INF },
+                    { INF, INF,   0, INF, INF,  -2,   6 },
+                    {   7,   8, INF,   0,  11, INF,   9 },
+                    { INF,  10,  -4, INF,   0, INF, INF },
+                    {  12, INF,  13, INF, INF,   0, INF },
+                    {   8, INF,  -3,  10, INF, INF,   0 }
+                },
+                _ => throw new ArgumentOutOfRangeException(nameof(testNumber))
+            };
+        }
+
+        private static void PrintHeader(string text)
+        {
+            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.WriteLine("========================================================================");
+            Console.WriteLine($"  {text}");
+            Console.WriteLine("========================================================================");
+            Console.ResetColor();
+        }
+
+        private static void PrintError(string message)
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine(message);
+            Console.ResetColor();
+        }
+
+        private static void Pause()
+        {
+            Console.WriteLine("\nНатисніть будь-яку клавішу, щоб продовжити...");
+            Console.ReadKey(true);
+        }
+    }
+}
